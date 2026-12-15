@@ -301,12 +301,8 @@ function interp(v, xs, ys) {
 }
 function placePlayhead(i, t) {
   const b = D.bars[i];
-  const t0 = barTimes[i];
-  const t1 = i + 1 < barTimes.length ? barTimes[i + 1] : t0 + 3;
-  const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  const eighths = b.ef.map((_, k) => k);
-  const beat = interp(u, b.ef, eighths) / 2;
-  const x = interp(beat, b.ab, b.ax);
+  const shift = barTimes[i] - defaultTimes[i];
+  const x = interp(t - shift, b.at, b.ax);
   place(ph, b.page, x, b.y0 + 6, x, b.y1 - 6);
 }
 
