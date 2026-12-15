@@ -293,16 +293,20 @@ function showBar(i) {
   }
 }
 
+function interp(v, xs, ys) {
+  if (v <= xs[0]) return ys[0];
+  for (let k = 1; k < xs.length; k++)
+    if (v <= xs[k]) return ys[k - 1] + (ys[k] - ys[k - 1]) * (v - xs[k - 1]) / (xs[k] - xs[k - 1]);
+  return ys[ys.length - 1];
+}
 function placePlayhead(i, t) {
   const b = D.bars[i];
   const t0 = barTimes[i];
   const t1 = i + 1 < barTimes.length ? barTimes[i + 1] : t0 + 3;
   const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  const bf = b.bf, n = bf.length - 1;
-  let k = 0;
-  while (k < n - 1 && u >= bf[k + 1]) k++;
-  const beat = k + (u - bf[k]) / (bf[k + 1] - bf[k]);
-  const x = b.cx0 + (b.cx1 - b.cx0) * Math.min(1, beat / n);
+  const eighths = b.ef.map((_, k) => k);
+  const beat = interp(u, b.ef, eighths) / 2;
+  const x = interp(beat, b.ab, b.ax);
   place(ph, b.page, x, b.y0 + 6, x, b.y1 - 6);
 }
 
