@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La rose complète · practice</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ctext y=%2214%22 font-size=%2214%22%3E%F0%9F%8C%B9%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --hl: rgba(255, 196, 0, 0.28);
+    --hl-edge: rgba(214, 150, 0, 0.85);
+    --band: rgba(40, 120, 255, 0.10);
+    --ink: #1d1d1f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e9e7e2; color: var(--ink); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #score { max-width: 1100px; margin: 0 auto; padding: 16px 12px 120px; display: flex; flex-direction: column; gap: 16px; }
+  .page { position: relative; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .page img { display: block; width: 100%; height: 100%; pointer-events: none; }
+  #setup { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #e9e7e2; z-index: 20; padding: 16px; }
+  #setup.hidden { display: none; }
+  #setup .card { width: 440px; max-width: 100%; background: #fff; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.14); padding: 22px 22px 18px; }
+  #setup h1 { margin: 0 0 4px; font-size: 20px; }
+  #setup p { margin: 0 0 14px; color: #555; }
+  #setup.drag .card { outline: 3px dashed #2a9d4b; outline-offset: 4px; }
+  .pick { display: flex; align-items: center; gap: 10px; border: 1px solid #ddd; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+  .pick:hover { border-color: #999; }
+  .pick input { display: none; }
+  .pick .what { flex: 1; }
+  .pick .what small { display: block; color: #777; }
+  .pick .state { color: #777; font-size: 12px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick.ok .state { color: #1f7a3a; }
+  .pick.bad .state { color: #b3261e; }
+  #open { width: 100%; margin-top: 6px; padding: 10px; border: 0; border-radius: 10px; background: #1d1d1f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  #open:disabled { background: #bbb; cursor: default; }
+  #setup .note { color: #777; font-size: 12px; margin: 10px 0 0; }
+  body:not(.solo) .solo-only { display: none !important; }
+  #help button { font: inherit; }
+  .hl, .flash { position: absolute; pointer-events: none; }
+  .hl { background: var(--hl); border: 2px solid var(--hl-edge); border-radius: 6px; mix-blend-mode: multiply; transition: left .12s ease, top .12s ease, width .12s ease, height .12s ease; }
+  .flash { border: 2px solid #2a9d4b; background: rgba(42,157,75,.15); border-radius: 6px; animation: fade 0.9s ease forwards; }
+  @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+  .word { position: absolute; display: none; border-radius: 4px; background: rgba(46, 170, 80, 0.16); border: 1px solid rgba(30, 140, 60, 0.55); cursor: pointer; }
+  body.pron .word { display: block; }
+  body.pron .word:hover, .word.speaking { background: rgba(46, 170, 80, 0.42); border-color: rgba(20, 120, 50, 0.95); }
+  .word:hover::after { content: attr(data-say); position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -4px); background: #1d1d1f; color: #fff; font-size: 12px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
+  #toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); background: #1d1d1f; color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 13px; display: none; align-items: center; gap: 10px; z-index: 12; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  #toast.show { display: flex; }
+  #toast button { background: #fff; color: #1d1d1f; border: 0; border-radius: 6px; padding: 3px 8px; font: inherit; cursor: pointer; }
+  body.pron .page { cursor: default; }
+  #others { width: 84px; accent-color: #1d1d1f; }
+  #othersLbl { font-size: 12px; color: #555; min-width: 44px; font-variant-numeric: tabular-nums; }
+  #bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: rgba(255,255,255,.92); border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,.18); opacity: .6; transition: opacity .2s; z-index: 10; }
+  #bar:hover, #bar.idle { opacity: 1; }
+  #bar button { border: 0; background: transparent; font: inherit; color: inherit; padding: 6px 10px; border-radius: 999px; cursor: pointer; min-width: 34px; }
+  #bar button:hover { background: rgba(0,0,0,.06); }
+  #bar button.on { background: #1d1d1f; color: #fff; }
+  #bar button:disabled { opacity: .4; cursor: default; }
+  #play { font-size: 16px; width: 44px; }
+  #pos { font-variant-numeric: tabular-nums; min-width: 118px; text-align: center; color: #444; }
+  .sep { width: 1px; height: 20px; background: rgba(0,0,0,.15); }
+  #help { position: fixed; right: 16px; bottom: 70px; width: 340px; max-width: calc(100vw - 32px); background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.22); padding: 14px 16px; display: none; z-index: 11; }
+  #help.open { display: block; }
+  #help h3 { margin: 0 0 8px; font-size: 14px; }
+  #help ul { margin: 0 0 10px; padding-left: 18px; }
+  #help li { margin: 3px 0; }
+  #help kbd { font: 12px ui-monospace, Menlo, monospace; background: #f1f1f1; border: 1px solid #ddd; border-radius: 4px; padding: 0 4px; }
+  #help .row { display: flex; gap: 8px; align-items: center; }
+  #help .note { color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="setup">
+  <div class="card">
+    <h1>La rose complète · practice</h1>
+    <p>Choose your own copies of the score and the recording. They stay in this browser and are never uploaded.</p>
+    <label class="pick" id="pick-pdf"><input type="file" accept="application/pdf,.pdf"><span class="what"><b>Score</b><small>PDF</small></span><span class="state">not chosen</span></label>
+    <label class="pick" id="pick-audio"><input type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.aiff"><span class="what"><b>Recording</b><small>WAV, MP3 or M4A</small></span><span class="state">not chosen</span></label>
+    <label class="pick" id="pick-solo"><input type="file" accept="application/json,.json"><span class="what"><b>Solo voices</b><small>optional · JSON</small></span><span class="state">not chosen</span></label>
+    <button id="open" disabled>Open score</button>
+    <p class="note">You can also drop the files onto this box. Next time they open automatically.</p>
+  </div>
+</div>
+<div id="score"></div>
+
+<div id="bar">
+  <button id="play" disabled title="Play / pause (Space)">…</button>
+  <span id="pos">Pickup · 0:00</span>
+  <span class="sep"></span>
+  <span class="sep solo-only"></span>
+  <button class="voice solo-only" data-v="0" title="Bring out soprano (1)">S</button>
+  <button class="voice solo-only" data-v="1" title="Bring out alto (2)">A</button>
+  <button class="voice solo-only" data-v="2" title="Bring out tenor (3)">T</button>
+  <button class="voice solo-only" data-v="3" title="Bring out bass (4)">B</button>
+  <input id="others" class="solo-only" type="range" min="-40" max="-6" step="1" title="How loud the other voices are when one voice is brought out">
+  <span id="othersLbl" class="solo-only"></span>
+  <span class="sep"></span>
+  <button id="follow" title="Scroll to follow the highlight (F)">Follow</button>
+  <button id="helpBtn" title="Help">?</button>
+</div>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
+
+<div id="help">
+  <h3>How to use</h3>
+  <ul>
+    <li><b>Tap a bar</b> to jump there and play.</li>
+    <li class="solo-only"><b>S A T B</b> (or <kbd>1</kbd>–<kbd>4</kbd>, <kbd>0</kbd> clears) brings out one voice. The slider sets how quiet the other voices get.</li>
+    <li><b>Pronunciation:</b> while paused, hold <kbd>Shift</kbd>. The lyric words turn green; click one to hear it spoken.</li>
+    <li><kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next bar · <kbd>Home</kbd> back to the start · <kbd>F</kbd> follow scroll.</li>
+    <li><b>Highlight off?</b> While the music plays, <b>Shift+tap</b> the bar the moment it begins. That bar's start time is saved in this browser.</li>
+  </ul>
+  <div class="row"><button id="resetTimes">Reset my timing fixes</button><span id="fixCount" class="note"></span></div>
+  <div class="row" style="margin-top:8px"><button id="loadSolo">Load solo voices file…</button><button id="changeFiles">Change score or recording</button></div>
+  <input id="soloInput" type="file" accept="application/json,.json" hidden>
+  <p class="note">Your score, recording and solo file stay in this browser. Spoken words were generated with ElevenLabs. Voice isolation is approximate: unisons and shared notes cannot be pulled apart. The recording stops as the final coda chord begins.</p>
+</div>
+
+<script>
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/";
+let D = null;
+
+const STORE = "larose-complete.barTimes.v1";
+const LEAD_IN = 0.2;
+const OTHERS_STORE = "larose-complete.othersDb.v1";
+let othersDb = +(localStorage.getItem(OTHERS_STORE) || -22);
+let ttsSrc = null, shiftHeld = false, speakingEl = null;
+const wordBufs = {};
+
+let defaultTimes = [], barTimes = [];
+let ctx = null, mixBuf = null, stemBufs = [], mixGain = null, stemGains = [], master = null;
+let sources = [], playing = false, startCtx = 0, startOffset = 0, pausedAt = 0;
+let lockVoice = -1, follow = false, pinnedBar = -1, shownBar = -2;
+
+const score = document.getElementById("score");
+const pageEls = [];
+const hl = document.createElement("div"); hl.className = "hl";
+
+function loadTimes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (Array.isArray(saved) && saved.length === defaultTimes.length)
+      return saved.map((t, i) => typeof t === "number" && Math.abs(t - defaultTimes[i]) <= 3 ? t : defaultTimes[i]);
+  } catch (e) {}
+  return defaultTimes.slice();
+}
+function saveTimes() {
+  localStorage.setItem(STORE, JSON.stringify(barTimes));
+  updateFixCount();
+}
+function updateFixCount() {
+  const n = barTimes.filter((t, i) => Math.abs(t - defaultTimes[i]) > 1e-3).length;
+  document.getElementById("fixCount").textContent = n ? `${n} bar${n > 1 ? "s" : ""} adjusted` : "no fixes saved";
+}
+
+function pct(v, total) { return (100 * v / total) + "%"; }
+function place(el, page, x0, y0, x1, y1) {
+  const p = D.pages[page];
+  el.style.left = pct(x0, p.w); el.style.top = pct(y0, p.h);
+  el.style.width = pct(x1 - x0, p.w); el.style.height = pct(y1 - y0, p.h);
+  if (el.parentNode !== pageEls[page]) pageEls[page].appendChild(el);
+}
+
+function buildPages(images) {
+  D.pages.forEach((p, i) => {
+    const div = document.createElement("div");
+    div.className = "page";
+    div.style.aspectRatio = `${p.w} / ${p.h}`;
+    const img = document.createElement("img");
+    img.src = images[i];
+    img.alt = `Page ${i + 1}`;
+    div.appendChild(img);
+    div.addEventListener("pointermove", e => setShift(e.shiftKey));
+    div.addEventListener("click", e => onPageClick(e, i));
+    score.appendChild(div);
+    pageEls.push(div);
+  });
+  D.words.forEach(w => {
+    const el = document.createElement("div");
+    el.className = "word";
+    el.dataset.say = D.say[w.w];
+    place(el, w.p, w.x0, w.y0, w.x1, w.y1);
+    el.addEventListener("click", e => { e.stopPropagation(); speak(w.w, el); });
+  });
+}
+
+function pronActive() { return shiftHeld && !playing; }
+function updatePron() {
+  document.body.classList.toggle("pron", pronActive());
+}
+function setShift(v) {
+  if (v === shiftHeld) return;
+  shiftHeld = v;
+  updatePron();
+}
+function wordBuffer(key) {
+  if (!wordBufs[key]) {
+    wordBufs[key] = fetch(`words/${key}.mp3`)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(decode)
+      .catch(err => { delete wordBufs[key]; throw err; });
+  }
+  return wordBufs[key];
+}
+async function speak(key, el) {
+  if (!ctx) return;
+  await ctx.resume();
+  let buf;
+  try { buf = await wordBuffer(key); } catch (e) { toast(`Couldn't load the word "${D.say[key]}".`); return; }
+  if (ttsSrc) { try { ttsSrc.stop(); } catch (e) {} }
+  if (speakingEl) speakingEl.classList.remove("speaking");
+  ttsSrc = ctx.createBufferSource();
+  ttsSrc.buffer = buf;
+  ttsSrc.connect(master);
+  ttsSrc.start(ctx.currentTime + 0.01);
+  speakingEl = el;
+  el.classList.add("speaking");
+  ttsSrc.onended = () => el.classList.remove("speaking");
+}
+
+function pagePoint(e, page) {
+  const r = pageEls[page].getBoundingClientRect();
+  const p = D.pages[page];
+  return { x: (e.clientX - r.left) / r.width * p.w, y: (e.clientY - r.top) / r.height * p.h };
+}
+function barAt(page, x, y) {
+  return D.bars.findIndex(b => b.page === page && x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1);
+}
+function onPageClick(e, page) {
+  if (e.shiftKey && !playing) return;
+  const { x, y } = pagePoint(e, page);
+  const i = barAt(page, x, y);
+  if (i < 0) return;
+  if (e.shiftKey) { setBarStartNow(i); return; }
+  jumpToBar(i, true);
+}
+
+let toastTimer = 0, undoFix = null;
+function toast(msg, undo) {
+  document.getElementById("toastMsg").textContent = msg;
+  document.getElementById("toastUndo").style.display = undo ? "" : "none";
+  undoFix = undo || null;
+  const el = document.getElementById("toast");
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 5000);
+}
+document.getElementById("toastUndo").addEventListener("click", () => {
+  if (undoFix) undoFix();
+  document.getElementById("toast").classList.remove("show");
+});
+
+function setBarStartNow(i) {
+  if (!mixBuf) return;
+  const t = +now().toFixed(3);
+  const lo = i > 0 ? barTimes[i - 1] + 0.3 : 0;
+  const hi = i < barTimes.length - 1 ? barTimes[i + 1] - 0.3 : mixBuf.duration;
+  const name = D.bars[i].label === "Coda" ? "The coda" : D.bars[i].n === 0 ? "The pickup" : `Bar ${D.bars[i].label}`;
+  if (t < lo || t > hi) {
+    toast(`${name} isn't playing near ${fmt(t)}, so its start time wasn't changed.`);
+    return;
+  }
+  const before = barTimes[i];
+  barTimes[i] = t;
+  saveTimes();
+  toast(`${name} now starts at ${fmt(t)}.`, () => { barTimes[i] = before; saveTimes(); shownBar = -2; });
+  const b = D.bars[i];
+  const f = document.createElement("div"); f.className = "flash";
+  place(f, b.page, b.x0, b.y0, b.x1, b.y1);
+  setTimeout(() => f.remove(), 1000);
+  pinnedBar = -1;
+}
+
+function currentBarIndex(t) {
+  let i = 0;
+  for (let k = 0; k < barTimes.length; k++) if (barTimes[k] <= t + 1e-3) i = k;
+  return i;
+}
+function now() {
+  return playing ? startOffset + (ctx.currentTime - startCtx) : pausedAt;
+}
+
+function showBar(i) {
+  if (i === shownBar) return;
+  shownBar = i;
+  const b = D.bars[i];
+  place(hl, b.page, b.x0 - 4, b.y0, b.x1 + 4, b.y1);
+  if (follow) {
+    const r = hl.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight - 70) hl.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function fmt(t) {
+  t = Math.max(0, t - D.start);
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function tick() {
+  if (!pageEls.length) { requestAnimationFrame(tick); return; }
+  const t = now();
+  let i = currentBarIndex(t);
+  if (pinnedBar >= 0) { if (i >= pinnedBar) pinnedBar = -1; else i = pinnedBar; }
+  showBar(i);
+  if (mixBuf) {
+    const label = D.bars[i].n === 0 ? "Pickup" : D.bars[i].label === "Coda" ? "Coda" : "Bar " + D.bars[i].label;
+    document.getElementById("pos").textContent = `${label} · ${fmt(t)}`;
+  }
+  if (playing && mixBuf && t >= mixBuf.duration - 0.01) stopAll(true);
+  requestAnimationFrame(tick);
+}
+
+function stopSources() {
+  for (const s of sources) { try { s.stop(); } catch (e) {} s.disconnect(); }
+  sources = [];
+}
+function stopAll(reachedEnd) {
+  pausedAt = reachedEnd ? D.start : now();
+  stopSources();
+  playing = false;
+  if (reachedEnd) pinnedBar = -1;
+  updatePron();
+  document.getElementById("play").textContent = "▶";
+}
+function startAt(offset) {
+  stopSources();
+  offset = Math.max(0, Math.min(offset, mixBuf.duration - 0.05));
+  const when = ctx.currentTime + 0.03;
+  const make = (buf, gain) => {
+    const s = ctx.createBufferSource();
+    s.buffer = buf; s.connect(gain); s.start(when, offset);
+    sources.push(s);
+  };
+  make(mixBuf, mixGain);
+  stemBufs.forEach((b, k) => make(b, stemGains[k]));
+  startCtx = when; startOffset = offset; playing = true;
+  updatePron();
+  document.getElementById("play").textContent = "❚❚";
+}
+async function play() {
+  if (!mixBuf) return;
+  await ctx.resume();
+  startAt(pausedAt);
+}
+function togglePlay() { playing ? stopAll(false) : play(); }
+
+function seek(t) {
+  if (playing) startAt(t); else pausedAt = t;
+}
+function jumpToBar(i, autoplay) {
+  i = Math.max(0, Math.min(D.bars.length - 1, i));
+  pinnedBar = i;
+  const t = Math.max(D.start, barTimes[i] - LEAD_IN);
+  if (playing) startAt(t);
+  else { pausedAt = t; if (autoplay) play(); }
+}
+
+function applyVoice() {
+  if (!ctx || !mixGain) return;
+  const v = lockVoice;
+  const at = ctx.currentTime, tc = 0.04;
+  const others = Math.pow(10, othersDb / 20);
+  mixGain.gain.setTargetAtTime(v < 0 ? 1 : others, at, tc);
+  stemGains.forEach((g, k) => g.gain.setTargetAtTime(k === v ? D.boost[k] - others : 0, at, tc));
+}
+function setLock(v) {
+  lockVoice = lockVoice === v ? -1 : v;
+  document.querySelectorAll(".voice").forEach(b => b.classList.toggle("on", +b.dataset.v === lockVoice));
+  applyVoice();
+}
+
+function b64ToBuffer(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+function decode(arrayBuffer) {
+  return new Promise((res, rej) => ctx.decodeAudioData(arrayBuffer, res, rej));
+}
+function makeContext() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { ctx = new AC({ sampleRate: 44100 }); } catch (e) { ctx = new AC(); }
+  master = ctx.createDynamicsCompressor();
+  master.threshold.value = -3; master.knee.value = 3; master.ratio.value = 20;
+  master.attack.value = 0.003; master.release.value = 0.25;
+  master.connect(ctx.destination);
+  mixGain = ctx.createGain(); mixGain.connect(master);
+}
+async function loadRecording(file) {
+  mixBuf = await decode(await file.arrayBuffer());
+  if (Math.abs(mixBuf.duration - D.duration) > 2)
+    toast(`This recording is ${fmtLen(mixBuf.duration)} long; the bar timings were made for a ${fmtLen(D.duration)} recording, so the highlight may drift.`);
+}
+function fmtLen(t) { return `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`; }
+
+async function readSolo(file) {
+  let solo;
+  try { solo = JSON.parse(await file.text()); } catch (e) { throw new Error("That file isn't a solo voices JSON file."); }
+  if (!solo || solo.kind !== "la-rose-complete-solo" || !Array.isArray(solo.stems) || solo.stems.length !== 4)
+    throw new Error("That file isn't a solo voices file for this piece.");
+  return solo;
+}
+async function loadSolo(file) {
+  const solo = await readSolo(file);
+  const bufs = await Promise.all(solo.stems.map(b => decode(b64ToBuffer(b))));
+  stemGains.forEach(g => g.disconnect());
+  stemBufs = bufs;
+  D.boost = solo.boost;
+  stemGains = stemBufs.map(() => { const g = ctx.createGain(); g.gain.value = 0; g.connect(master); return g; });
+  document.body.classList.add("solo");
+  if (playing) startAt(now());
+  applyVoice();
+}
+
+async function renderPdf(file) {
+  const pdfjs = await import(PDFJS + "pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  if (doc.numPages !== D.pages.length)
+    throw new Error(`This PDF has ${doc.numPages} pages; the score has ${D.pages.length}.`);
+  const width = Math.min(2480, Math.round(Math.min(1100, innerWidth) * Math.max(2, devicePixelRatio || 1)));
+  const urls = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: width / base.width });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+    const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.9));
+    urls.push(URL.createObjectURL(blob));
+    canvas.width = canvas.height = 0;
+    page.cleanup();
+  }
+  doc.destroy();
+  return urls;
+}
+
+const DB_NAME = "larose-complete.files";
+function db() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("files");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function dbOp(mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const tx = d.transaction("files", mode);
+    const req = fn(tx.objectStore("files"));
+    tx.oncomplete = () => res(req && req.result);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+const saveFile = (kind, file) => dbOp("readwrite", s => s.put(new File([file], file.name, { type: file.type }), kind)).catch(() => {});
+const getFile = kind => dbOp("readonly", s => s.get(kind)).catch(() => null);
+const dropFile = kind => dbOp("readwrite", s => s.delete(kind)).catch(() => {});
+
+const chosen = { pdf: null, audio: null, solo: null };
+function kindOf(file) {
+  const n = file.name.toLowerCase();
+  if (file.type === "application/pdf" || n.endsWith(".pdf")) return "pdf";
+  if (file.type === "application/json" || n.endsWith(".json")) return "solo";
+  if (file.type.startsWith("audio/") || /\.(wav|mp3|m4a|aac|flac|aiff?|ogg)$/.test(n)) return "audio";
+  return null;
+}
+function setPick(kind, file, error) {
+  const el = document.getElementById("pick-" + kind);
+  el.classList.toggle("ok", !!file && !error);
+  el.classList.toggle("bad", !!error);
+  el.querySelector(".state").textContent = error || (file ? "✓ " + file.name : "not chosen");
+  el.querySelector(".state").title = error || (file ? file.name : "");
+  if (!error) chosen[kind] = file;
+  document.getElementById("open").disabled = !(chosen.pdf && chosen.audio);
+}
+function choose(file) {
+  const kind = kindOf(file);
+  if (kind) setPick(kind, file);
+}
+["pdf", "audio", "solo"].forEach(kind => {
+  const input = document.querySelector(`#pick-${kind} input`);
+  input.addEventListener("change", () => { if (input.files[0]) setPick(kind, input.files[0]); });
+});
+const setupEl = document.getElementById("setup");
+setupEl.addEventListener("dragover", e => { e.preventDefault(); setupEl.classList.add("drag"); });
+setupEl.addEventListener("dragleave", e => { if (e.target === setupEl) setupEl.classList.remove("drag"); });
+setupEl.addEventListener("drop", e => {
+  e.preventDefault(); setupEl.classList.remove("drag");
+  [...e.dataTransfer.files].forEach(choose);
+});
+document.getElementById("open").addEventListener("click", () => openScore(true));
+
+async function openScore(remember) {
+  const btn = document.getElementById("open");
+  btn.disabled = true; btn.textContent = "Opening…";
+  makeContext();
+  const pdfP = renderPdf(chosen.pdf).catch(e => { setPick("pdf", null, e.message || "Couldn't read this PDF."); throw e; });
+  const audioP = loadRecording(chosen.audio).catch(e => { setPick("audio", null, "Couldn't decode this audio file."); throw e; });
+  let images;
+  try { [images] = await Promise.all([pdfP, audioP]); }
+  catch (e) {
+    console.error(e);
+    try { ctx.close(); } catch (e2) {}
+    ctx = null; mixBuf = null;
+    setupEl.classList.remove("hidden");
+    btn.textContent = "Open score";
+    btn.disabled = !(chosen.pdf && chosen.audio);
+    return;
+  }
+  if (remember) { saveFile("pdf", chosen.pdf); saveFile("audio", chosen.audio); }
+  if (chosen.solo) {
+    try { await loadSolo(chosen.solo); if (remember) saveFile("solo", chosen.solo); }
+    catch (e) { toast(e.message || "Couldn't load the solo voices file."); dropFile("solo"); }
+  }
+  buildPages(images);
+  setupEl.classList.add("hidden");
+  pausedAt = startOffset = D.start;
+  shownBar = -2;
+  const play = document.getElementById("play");
+  play.disabled = false; play.textContent = "▶";
+  document.getElementById("bar").classList.add("idle");
+  setTimeout(() => document.getElementById("bar").classList.remove("idle"), 1500);
+  applyVoice();
+}
+
+document.getElementById("loadSolo").addEventListener("click", () => document.getElementById("soloInput").click());
+document.getElementById("soloInput").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file || !ctx) return;
+  try { await loadSolo(file); saveFile("solo", file); toast("Solo voices loaded: use S A T B in the bar below."); }
+  catch (err) { toast(err.message || "Couldn't load the solo voices file."); }
+});
+document.getElementById("changeFiles").addEventListener("click", async () => {
+  await Promise.all([dropFile("pdf"), dropFile("audio")]);
+  location.reload();
+});
+
+document.getElementById("play").addEventListener("click", togglePlay);
+const othersEl = document.getElementById("others");
+function showOthers() { document.getElementById("othersLbl").textContent = `${othersDb} dB`; }
+othersEl.value = othersDb; showOthers();
+othersEl.addEventListener("input", () => {
+  othersDb = +othersEl.value;
+  localStorage.setItem(OTHERS_STORE, othersDb);
+  showOthers(); applyVoice();
+});
+document.addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
+window.addEventListener("blur", () => setShift(false));
+document.querySelectorAll(".voice").forEach(b => b.addEventListener("click", () => setLock(+b.dataset.v)));
+document.getElementById("follow").addEventListener("click", () => toggleFollow());
+document.getElementById("helpBtn").addEventListener("click", () => document.getElementById("help").classList.toggle("open"));
+document.getElementById("resetTimes").addEventListener("click", () => {
+  barTimes = defaultTimes.slice(); localStorage.removeItem(STORE); updateFixCount(); shownBar = -2;
+});
+function toggleFollow() {
+  follow = !follow;
+  document.getElementById("follow").classList.toggle("on", follow);
+  shownBar = -2;
+}
+
+document.addEventListener("keydown", e => {
+  if (!pageEls.length) return;
+  if (e.key === "Shift") { setShift(true); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const cur = pinnedBar >= 0 ? pinnedBar : currentBarIndex(now());
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); jumpToBar(cur + 1, false); }
+  else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    const into = now() - barTimes[cur];
+    jumpToBar(pinnedBar < 0 && into > 1.0 ? cur : cur - 1, false);
+  }
+  else if (e.key === "Home") { e.preventDefault(); pinnedBar = -1; seek(D.start); }
+  else if (e.key >= "1" && e.key <= "4") { if (stemBufs.length) setLock(+e.key - 1); }
+  else if (e.key === "0") { if (stemBufs.length) { lockVoice = -1; setLock(-1); } }
+  else if (e.key === "f" || e.key === "F") toggleFollow();
+  else if (e.key === "Escape") document.getElementById("help").classList.remove("open");
+});
+
+async function boot() {
+  D = await (await fetch("data.json")).json();
+  defaultTimes = D.bars.map(b => b.t);
+  barTimes = loadTimes();
+  pausedAt = startOffset = D.start;
+  updateFixCount();
+  requestAnimationFrame(tick);
+  const [pdf, audio, solo] = await Promise.all(["pdf", "audio", "solo"].map(getFile));
+  if (pdf) setPick("pdf", pdf);
+  if (audio) setPick("audio", audio);
+  if (solo) setPick("solo", solo);
+  if (pdf && audio) { setupEl.classList.add("hidden"); openScore(false); }
+}
+boot().catch(err => {
+  console.error(err);
+  document.querySelector("#setup p").textContent = "The page failed to load its data. Reload to try again.";
+});
+</script>
+</body>
+</html>
