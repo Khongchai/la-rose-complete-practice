@@ -36,8 +36,7 @@
   #setup .note { color: #777; font-size: 12px; margin: 10px 0 0; }
   body:not(.solo) .solo-only { display: none !important; }
   #help button { font: inherit; }
-  .hl, .flash, .ph { position: absolute; pointer-events: none; }
-  .ph { border-left: 3px solid rgba(214, 40, 40, 0.85); margin-left: -1px; border-radius: 2px; }
+  .hl, .flash { position: absolute; pointer-events: none; }
   .hl { background: var(--hl); border: 2px solid var(--hl-edge); border-radius: 6px; mix-blend-mode: multiply; transition: left .12s ease, top .12s ease, width .12s ease, height .12s ease; }
   .flash { border: 2px solid #2a9d4b; background: rgba(42,157,75,.15); border-radius: 6px; animation: fade 0.9s ease forwards; }
   @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
@@ -136,7 +135,6 @@ let lockVoice = -1, follow = false, pinnedBar = -1, shownBar = -2;
 const score = document.getElementById("score");
 const pageEls = [];
 const hl = document.createElement("div"); hl.className = "hl";
-const ph = document.createElement("div"); ph.className = "ph";
 
 function loadTimes() {
   try {
@@ -293,19 +291,6 @@ function showBar(i) {
   }
 }
 
-function interp(v, xs, ys) {
-  if (v <= xs[0]) return ys[0];
-  for (let k = 1; k < xs.length; k++)
-    if (v <= xs[k]) return ys[k - 1] + (ys[k] - ys[k - 1]) * (v - xs[k - 1]) / (xs[k] - xs[k - 1]);
-  return ys[ys.length - 1];
-}
-function placePlayhead(i, t) {
-  const b = D.bars[i];
-  const shift = barTimes[i] - defaultTimes[i];
-  const x = interp(t - shift, b.at, b.ax);
-  place(ph, b.page, x, b.y0 + 6, x, b.y1 - 6);
-}
-
 function fmt(t) {
   t = Math.max(0, t - D.start);
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
@@ -318,7 +303,6 @@ function tick() {
   let i = currentBarIndex(t);
   if (pinnedBar >= 0) { if (i >= pinnedBar) pinnedBar = -1; else i = pinnedBar; }
   showBar(i);
-  placePlayhead(i, t);
   if (mixBuf) {
     const label = D.bars[i].n === 0 ? "Pickup" : D.bars[i].label === "Coda" ? "Coda" : "Bar " + D.bars[i].label;
     document.getElementById("pos").textContent = `${label} · ${fmt(t)}`;
